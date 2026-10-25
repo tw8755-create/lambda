@@ -1,0 +1,10 @@
+name = "lambda"
+version = "0.1.0"
+defaultTargets = ["lambda"]
+
+[[lean_lib]]
+name = "Lambda"
+
+[[lean_exe]]
+name = "lambda"
+root = "Main"
