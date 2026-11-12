@@ -6,17 +6,6 @@ inductive Term : Type where
 
 open Term
 
-inductive Exp : Type where
-  | T : Exp
-  | F : Exp
-  | AND : Exp -> Exp -> Exp
-
-
-inductive step : Exp -> Exp -> Type where
-  | DoneT : step Exp.T Exp.T
-  | DoneF : step Exp.F Exp.F
-  | StepAnd : step e1 e1' -> step (.AND e1 e2) (.AND e1' e2)
-
 -- Testing Term by defining c0 and c1
 def c0 : Term := lam (lam ( var 0))
 def c1 : Term := lam (lam (app (var 1) (var 0)))
