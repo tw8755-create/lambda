@@ -69,6 +69,16 @@ theorem eval_deterministic (e : Exp) (v1 : Val) (h : eval e v1) :
     rfl
   | @succ e' v' h ih =>
     intro v2 h1
-    cases h1
-  | add => sorry
-  | mul => sorry
+    cases h1 with
+    | @succ _ v'' h'' =>
+      rw[ih v'' h'']
+  | @add e1 e2 v1 v2 h1 h2 ih1 ih2 =>
+    intro v2' h'
+    cases h' with
+    | @add e1' e2' v1' v2' h1' h2' =>
+    rw[ih1 v1' h1', ih2 v2' h2']
+  | @mul e1 e2 v1 v2 h1 h2 ih1 ih2 =>
+    intro v2' h'
+    cases h' with
+    | @mul e1' e2' v1' v2' h1' h2' =>
+    rw[ih1 v1' h1', ih2 v2' h2']
