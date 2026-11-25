@@ -23,7 +23,7 @@ def Val.mul (v1 v2 : Val) : Val :=
   | succ v2' => add v1 (mul v1 v2')
 
 -- Defining eval relation
-inductive eval : Exp -> Val → Prop where
+inductive eval : Exp → Val → Prop where
   | zero : eval Exp.zero Val.zero
   | succ {e : Exp} {v : Val} (h : eval e v) : eval (Exp.succ e) (Val.succ v)
   | add {e1 e2 : Exp} {v1 v2 : Val} (h1: eval e1 v1) (h2: eval e2 v2) :
