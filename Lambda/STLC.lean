@@ -40,10 +40,10 @@ def shift (d : Nat) (c: Nat ) (t : Term) : Term :=
 -- Defining substitution with types
 def subst (j : Nat) (s : Term) (t : Term) : Term :=
   match t with
-    | var k => if k == j then s else var k
+    | var k => if k = j then s else var k
     | tru => tru
     | fls => fls
-    | abs T t => abs T (subst (j+1) (shift 1 0 s) t)
+    | abs T t1 => abs T (subst (j+1) (shift 1 0 s) t1)
     | app t1 t2 => app (subst j s t1) (subst j s t2)
     | if_then_else t1 t2 t3 =>
       if_then_else (subst j s t1) (subst j s t2) (subst j s t3)

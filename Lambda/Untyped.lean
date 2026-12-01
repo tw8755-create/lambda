@@ -28,7 +28,7 @@ abs (app (app (var 0) (var 3)) (abs (app (app (var 0) (var 1)) (var 4) ))) := by
 -- Defining substitution
 def subst (j : Nat) (s : Term) (t : Term) : Term :=
   match t with
-    | var k => if k == j then s else var k
+    | var k => if k = j then s else var k
     | abs t => abs (subst (j+1) (shift 1 0 s) t)
     | app t1 t2 => app (subst j s t1) (subst j s t2)
 
