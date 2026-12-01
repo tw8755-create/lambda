@@ -62,8 +62,8 @@ example : shiftDown 0 (app (app (var 1) (abs (var 0))) (var 2)) =
 
 -- Step relation
 inductive step : Term → Term → Prop where
-  | eApp1 {t1 t2 t1' : Term} (h : step t1 t1') : step (app t1 t2) (app t1' t2)
-  | eApp2 {t1 t2 t2': Term} (h : step t2 t2') :
+  | E_App1 {t1 t2 t1' : Term} (h : step t1 t1') : step (app t1 t2) (app t1' t2)
+  | E_App2 {t1 t2 t2': Term} (h : step t2 t2') :
     step (app (abs t1) t2) (app (abs t1) t2')
-  | eAppAbs {t1 t2 : Term} :
+  | E_AppAbs {t1 t2 : Term} :
       step (app (abs t1) (abs t2)) (shiftDown 0 (subst 0 (shift 1 0 (abs t2)) t1))
