@@ -120,8 +120,6 @@ theorem progress {Γ : Context} {t : Term} {T : Ty}
     | @T_If Γ' T' t1' t2' t3' h1' h2' h3' ih1 ih2 ih3 =>
       right
       have ht1 := ih1 hΓ
-      have ht2 := ih2 hΓ
-      have ht3 := ih3 hΓ
       obtain hv1 | ⟨t1, hs1⟩ := ht1
       · obtain rfl | rfl := canonical_bool hv1 h1'
         · exact ⟨t2', step.E_IfTrue⟩
