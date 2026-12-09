@@ -3,7 +3,7 @@ namespace STLC
 -- Type definition
 inductive Ty : Type where
   | bool
-  | to (T1 T2 : Ty)
+  | arrow (T1 T2 : Ty)
 
 -- Term definition incorporating types
 inductive Term : Type where
@@ -73,17 +73,59 @@ inductive step : Term → Term → Prop where
 
 -- Typing relation
 inductive HasType : Context -> Term -> Ty -> Prop where
-  | T_Var {Γ : Context} {k : Nat} {T : Ty} (h : Γ[k]? = some T) :
+  | T_Var {Γ : Context} {T : Ty} {k : Nat} (h : Γ[k]? = some T) :
     HasType Γ (var k) T
   | T_Abs {Γ : Context} {T1 T2 : Ty} {t2 : Term} (h : HasType (T1 :: Γ) t2 T2) :
-    HasType Γ (abs T1 t2) (to T1 T2)
+    HasType Γ (abs T1 t2) (arrow T1 T2)
   | T_App {Γ : Context} {T11 T12 : Ty} {t1 t2 : Term}
-    (h1 : HasType Γ t1 (to T11 T12)) (h2 : HasType Γ t2 T11) :
+    (h1 : HasType Γ t1 (arrow T11 T12)) (h2 : HasType Γ t2 T11) :
     HasType Γ (app t1 t2) T12
   | T_True {Γ : Context} : HasType Γ tru bool
   | T_False {Γ : Context} : HasType Γ fls bool
   | T_If {Γ : Context} {T : Ty} {t1 t2 t3 : Term}
     (h1 : HasType Γ t1 bool) (h2 : HasType Γ t2 T) (h3 : HasType Γ t3 T) :
     HasType Γ (if_then_else t1 t2 t3) T
+
+theorem canonical_bool {Γ : Context} {v : Term}
+  (hv : Value v) (ht : HasType Γ v bool) : v = tru ∨ v = fls := by
+    cases hv with
+    | tru => left; rfl
+    | fls => right; rfl
+    | abs => cases ht
+
+theorem canonical_arrow {Γ : Context} {v : Term} {T1 T2 : Ty}
+  (hv : Value v) (ht : HasType Γ v (arrow T1 T2)) : ∃t, v = abs T1 t := by
+    cases hv with
+    | tru => cases ht
+    | fls => cases ht
+    | @abs T t1 => cases ht; exists t1
+
+theorem progress {Γ : Context} {t : Term} {T : Ty}
+  (h : HasType Γ t T) (hΓ : Γ = []): Value t ∨ ∃t', step t t' := by
+    induction h with
+    | @T_Var Γ' T' k' h' => rw [hΓ] at h'; cases h'
+    | @T_Abs Γ' T1' T2' t' h' ih => left; exact Value.abs
+    | @T_App Γ' T11' T12' t1' t2' h1' h2' ih1 ih2 =>
+      right
+      have ht1 := ih1 hΓ
+      have ht2 := ih2 hΓ
+      obtain hv1 | ⟨t1, hs1⟩ := ht1
+      · obtain hv2 | ⟨t2, hs2⟩ := ht2
+        · obtain ⟨body, rfl⟩ := canonical_arrow hv1 h1'
+          exact ⟨_, step.E_AppAbs hv2⟩
+        · exact ⟨app t1' t2, step.E_App2 hv1 hs2⟩
+      · exact ⟨app t1 t2', step.E_App1 hs1⟩
+    | T_True => left; exact Value.tru
+    | T_False => left; exact Value.fls
+    | @T_If Γ' T' t1' t2' t3' h1' h2' h3' ih1 ih2 ih3 =>
+      right
+      have ht1 := ih1 hΓ
+      have ht2 := ih2 hΓ
+      have ht3 := ih3 hΓ
+      obtain hv1 | ⟨t1, hs1⟩ := ht1
+      · obtain rfl | rfl := canonical_bool hv1 h1'
+        · exact ⟨t2', step.E_IfTrue⟩
+        · exact ⟨t3', step.E_IfFalse⟩
+      · exact ⟨_, step.E_If hs1⟩
 
 end STLC
