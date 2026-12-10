@@ -291,6 +291,23 @@ theorem notFree_shift_succ {s : Term} {c j : Nat}
       rw [shift]
       exact NotFree.if_then_else (ih1 hc h1) (ih2 hc h2) (ih3 hc h3)
 
+  theorem notFree_subst {t s : Term} {j : Nat}
+    (h : NotFree j s) : NotFree j (subst j s t) := by
+    induction t generalizing j s with
+    | var k =>
+      rw [subst]
+      by_cases hk : k = j
+      · rw [ite_eq_left hk]; exact h
+      · rw [ite_eq_right hk]; exact NotFree.var (by omega)
+    | tru => rw [subst]; exact NotFree.tru
+    | fls => rw [subst]; exact NotFree.fls
+    | abs T t1 ih =>
+      rw [subst]
+      exact NotFree.abs (ih (notFree_shift_succ (Nat.zero_le j) h))
+    | app t1 t2 ih1 ih2 => rw [subst]; exact NotFree.app (ih1 h) (ih2 h)
+    | if_then_else t1 t2 t3 ih1 ih2 ih3 =>
+      rw [subst]; exact NotFree.if_then_else (ih1 h) (ih2 h) (ih3 h)
+
 -- Helper lemma for preservation proof
 theorem insert_At_lt' {Γ : Context} {U : Ty} {c k : Nat}
     (hk : k < c) (hc : c ≤ Γ.length) : (insert_At c U Γ)[k]? = Γ[k]? := by
@@ -353,8 +370,39 @@ theorem strengthening {Γ Γ' : Context} {t : Term} {T U : Ty} {c : Nat}
         rw [shiftDown]
         exact HasType.T_If (ih1 hΓ hc hn1) (ih2 hΓ hc hn2) (ih3 hΓ hc hn3)
 
+-- Proof of preservation
 theorem preservation {Γ : Context} {t t' : Term} {T : Ty}
   (ht : HasType Γ t T) (hs : step t t') : HasType Γ t' T := by
-  sorry
+  induction hs generalizing T with
+  | E_App1 hs ih =>
+    cases ht with
+    | T_App h1 h2 =>
+      exact HasType.T_App (ih h1) h2
+  | E_App2 hv hs2 ih =>
+    cases ht with
+    | T_App h1 h2 =>
+      exact HasType.T_App h1 (ih h2)
+  | @E_AppAbs T' v2 t1 hv =>
+    cases ht with
+    | @T_App _ T11 _ _ _ h1 h2 =>
+      cases h1 with
+      | T_Abs hbody =>
+        have hw : HasType (T' :: Γ) (shift 1 0 v2) T' :=
+            weakening (c := 0) h2
+        have hsub : HasType (T' :: Γ) (subst 0 (shift 1 0 v2) t1) T :=
+            substitution hbody rfl hw
+        have hnf : NotFree 0 (subst 0 (shift 1 0 v2) t1) :=
+            notFree_subst notFree_shift
+        exact strengthening (U := T') hsub rfl (Nat.zero_le _) hnf
+  | E_IfTrue =>
+    cases ht with
+    | T_If h1 h2 h3 => exact h2
+  | @E_IfFalse t2 t3 =>
+    cases ht with
+    | T_If h1 h2 h3 => exact h3
+  | E_If hs ih =>
+    cases ht with
+    |  T_If h1 h2 h3 =>
+      exact HasType.T_If (ih h1) h2 h3
 
 end STLC
