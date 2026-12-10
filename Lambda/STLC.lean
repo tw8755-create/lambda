@@ -204,6 +204,37 @@ theorem weakening {Γ : Context} {T U : Ty} {t : Term} {c : Nat}
     | @T_If Γ' T' t1' t2' t3' h1' h2' h3' ih1 ih2 ih3 =>
       rw[shift]; exact HasType.T_If ih1 ih2 ih3
 
+-- Substitution lemma to help prove preservation
+theorem substitution {Γ : Context} {t s : Term} {T S : Ty} {j : Nat}
+    (ht : HasType Γ t T) (hj : Γ[j]? = some S) (hs : HasType Γ s S) :
+    HasType Γ (subst j s t) T := by
+  induction ht generalizing j s with
+  | @T_Var Γ' T' k h' =>
+    rw[subst]
+    by_cases hk : k = j
+    · rw[ite_eq_left hk]
+      subst hk
+      rw[h'] at hj
+      cases hj
+      exact hs
+    · rw[ite_eq_right hk]
+      exact HasType.T_Var h'
+  | @T_Abs Γ' T1 T2 t2 h' ih =>
+    rw[subst]
+    have hj' : (T1 :: Γ')[j + 1]? = some S := by
+      simp only [List.getElem?_cons_succ]
+      exact hj
+    have hs' := weakening (c := 0) (U := T1) hs
+    exact HasType.T_Abs (ih hj' hs')
+  | @T_App Γ' T11 T12 t1 t2 h1 h2 ih1 ih2 =>
+    rw[subst]
+    exact HasType.T_App (ih1 hj hs) (ih2 hj hs)
+  | T_True => rw[subst]; exact HasType.T_True
+  | T_False => rw[subst]; exact HasType.T_False
+  | @T_If Γ' T' t1 t2 t3 h1 h2 h3 ih1 ih2 ih3 =>
+    rw[subst]
+    exact HasType.T_If (ih1 hj hs) (ih2 hj hs) (ih3 hj hs)
+
 theorem preservation {Γ : Context} {t t' : Term} {T : Ty}
   (ht : HasType Γ t T) (hs : step t t') : HasType Γ t' T := by
   sorry
