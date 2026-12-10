@@ -86,6 +86,8 @@ inductive HasType : Context -> Term -> Ty -> Prop where
     (h1 : HasType Γ t1 bool) (h2 : HasType Γ t2 T) (h3 : HasType Γ t3 T) :
     HasType Γ (if_then_else t1 t2 t3) T
 
+-- Helper lemma for progress proof that says if a term is a value of type bool then
+-- it is either tru or fls
 theorem canonical_bool {Γ : Context} {v : Term}
   (hv : Value v) (ht : HasType Γ v bool) : v = tru ∨ v = fls := by
     cases hv with
@@ -93,6 +95,8 @@ theorem canonical_bool {Γ : Context} {v : Term}
     | fls => right; rfl
     | abs => cases ht
 
+-- Helper lemma for progress proof that says if a term is a value has an arrow
+-- type then it is an abstraction
 theorem canonical_arrow {Γ : Context} {v : Term} {T1 T2 : Ty}
   (hv : Value v) (ht : HasType Γ v (arrow T1 T2)) : ∃t, v = abs T1 t := by
     cases hv with
@@ -100,6 +104,9 @@ theorem canonical_arrow {Γ : Context} {v : Term} {T1 T2 : Ty}
     | fls => cases ht
     | @abs T t1 => cases ht; exists t1
 
+-- Proof of progress by induction on typing derivation. For hard cases,
+-- use "obtain" tactic to break up disjunction into cases and then use
+-- "exact" tactic to provide witness + proof for existential
 theorem progress {Γ : Context} {t : Term} {T : Ty}
   (h : HasType Γ t T) (hΓ : Γ = []): Value t ∨ ∃t', step t t' := by
     induction h with
@@ -125,5 +132,80 @@ theorem progress {Γ : Context} {t : Term} {T : Ty}
         · exact ⟨t2', step.E_IfTrue⟩
         · exact ⟨t3', step.E_IfFalse⟩
       · exact ⟨_, step.E_If hs1⟩
+
+-- Function to insert new type into context
+def insert_At (c : Nat) (U : Ty) (Γ : Context) : Context :=
+  Γ.take c ++ U :: Γ.drop c
+
+-- Helper lemma for T_Abs case of weakening proof
+theorem insert_At_succ {Γ : Context} {U T1 : Ty} {c : Nat}  :
+  insert_At (c+1) U (T1 :: Γ) = T1 :: insert_At c U Γ := by
+  rfl
+
+-- Helper lemma for T_Var case of weakening proof
+theorem insert_At_lt {Γ : Context} {U T : Ty} {c k : Nat}
+  (hk : k < c) (h : Γ[k]? = some T) : (insert_At c U Γ)[k]? = some T := by
+  induction Γ generalizing c k with
+  | nil => cases h
+  | cons A Γ ih =>
+    cases c with
+    | zero => omega
+    | succ c =>
+      rw[insert_At_succ]
+      cases k with
+      | zero => exact h
+      | succ k =>
+        simp only [List.getElem?_cons_succ] at h ⊢
+        exact ih (by omega) h
+
+-- Helper lemma for T_Var case of weakening proof
+theorem insert_At_ge {Γ : Context} {U : Ty} {c k : Nat}
+  (hk : k ≥ c) : (insert_At c U Γ)[k + 1]? = Γ[k]? := by
+    induction Γ generalizing c k with
+    | nil =>
+      simp [insert_At]
+    | cons A Γ ih =>
+      cases c with
+      | zero =>
+        simp [insert_At]
+      | succ c =>
+        rw [insert_At_succ]
+        cases k with
+        | zero => omega
+        | succ k =>
+          simp only [List.getElem?_cons_succ]
+          exact ih (by omega)
+
+-- Weakening lemma to help prove preservation
+theorem weakening {Γ : Context} {T U : Ty} {t : Term} {c : Nat}
+  (h : HasType Γ t T) : HasType (insert_At c U Γ) (shift 1 c t) T := by
+    induction h generalizing c with
+    | @T_Var Γ' T' k' h' =>
+      rw[shift]
+      by_cases hk : k' < c
+      · rw [ite_eq_left hk]
+        apply HasType.T_Var
+        exact insert_At_lt hk h'
+      · rw[ite_eq_right hk]
+        apply HasType.T_Var
+        have hl := Nat.not_lt.mp hk
+        rw[insert_At_ge hl]
+        exact h'
+    | @T_Abs Γ' T1' T2' t' h' ih =>
+      rw[shift]
+      apply HasType.T_Abs
+      have hs := ih (c := c + 1)
+      rw[insert_At_succ] at hs
+      exact hs
+    | @T_App Γ' T11' T12' t1' t2' h1' h2' ih1 ih2 =>
+      rw[shift]; exact HasType.T_App ih1 ih2
+    | T_True => rw [shift]; exact HasType.T_True
+    | T_False => rw[shift]; exact HasType.T_False
+    | @T_If Γ' T' t1' t2' t3' h1' h2' h3' ih1 ih2 ih3 =>
+      rw[shift]; exact HasType.T_If ih1 ih2 ih3
+
+theorem preservation {Γ : Context} {t t' : Term} {T : Ty}
+  (ht : HasType Γ t T) (hs : step t t') : HasType Γ t' T := by
+  sorry
 
 end STLC
