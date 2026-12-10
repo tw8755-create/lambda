@@ -235,6 +235,124 @@ theorem substitution {Γ : Context} {t s : Term} {T S : Ty} {j : Nat}
     rw[subst]
     exact HasType.T_If (ih1 hj hs) (ih2 hj hs) (ih3 hj hs)
 
+-- Prop needed to help us deal with shiftDown in preservation proof
+inductive NotFree : Nat -> Term -> Prop where
+  | var {c k : Nat} (h : c ≠ k) : NotFree c (var k)
+  | abs {c : Nat} {t1 : Term} {T : Ty} (h : NotFree (c+1) t1) :
+    NotFree c (abs T t1)
+  | app {c : Nat} {t1 t2 : Term} (h1 : NotFree c t1) (h2 : NotFree c t2) :
+    NotFree c (app t1 t2)
+  | tru {c : Nat} : NotFree c tru
+  | fls {c : Nat} : NotFree c fls
+  | if_then_else {c : Nat} {t1 t2 t3 : Term}
+    (h1 : NotFree c t1) (h2 : NotFree c t2) (h3 : NotFree c t3) :
+    NotFree c (if_then_else t1 t2 t3)
+
+-- Helper lemma for preservation proof
+theorem notFree_shift {s : Term} {c : Nat} : NotFree c (shift 1 c s) := by
+  induction s generalizing c with
+  | var k =>
+    rw [shift]
+    by_cases hk : k < c
+    · rw [ite_eq_left hk]; exact NotFree.var (by omega)
+    · rw [ite_eq_right hk]; exact NotFree.var (by omega)
+  | tru => rw [shift]; exact NotFree.tru
+  | fls => rw [shift]; exact NotFree.fls
+  | abs T t1 ih => rw [shift]; exact NotFree.abs ih
+  | app t1 t2 ih1 ih2 => rw [shift]; exact NotFree.app ih1 ih2
+  | if_then_else t1 t2 t3 ih1 ih2 ih3 =>
+    rw [shift]; exact NotFree.if_then_else ih1 ih2 ih3
+
+-- Helper lemma for preservation proof
+theorem notFree_shift_succ {s : Term} {c j : Nat}
+    (hc : c ≤ j) (h : NotFree j s) : NotFree (j + 1) (shift 1 c s) := by
+  induction s generalizing c j with
+  | var k =>
+    cases h with
+    | var hjk =>
+      rw [shift]
+      by_cases hk : k < c
+      · rw [ite_eq_left hk]; exact NotFree.var (by omega)
+      · rw [ite_eq_right hk]; exact NotFree.var (by omega)
+  | tru => rw [shift]; exact NotFree.tru
+  | fls => rw [shift]; exact NotFree.fls
+  | abs T t1 ih =>
+    cases h with
+    | abs h1 =>
+      rw [shift]
+      exact NotFree.abs (ih (c := c + 1) (j := j + 1) (by omega) h1)
+  | app t1 t2 ih1 ih2 =>
+    cases h with
+    | app h1 h2 =>
+      rw [shift]; exact NotFree.app (ih1 hc h1) (ih2 hc h2)
+  | if_then_else t1 t2 t3 ih1 ih2 ih3 =>
+    cases h with
+    | if_then_else h1 h2 h3 =>
+      rw [shift]
+      exact NotFree.if_then_else (ih1 hc h1) (ih2 hc h2) (ih3 hc h3)
+
+-- Helper lemma for preservation proof
+theorem insert_At_lt' {Γ : Context} {U : Ty} {c k : Nat}
+    (hk : k < c) (hc : c ≤ Γ.length) : (insert_At c U Γ)[k]? = Γ[k]? := by
+    induction Γ generalizing c k with
+    | nil =>
+      simp only [List.length_nil] at hc
+      omega
+    | cons A Γ ih =>
+      cases c with
+      | zero => omega
+      | succ c =>
+        rw [insert_At_succ]
+        cases k with
+        | zero => rfl
+        | succ k =>
+          simp only [List.getElem?_cons_succ]
+          simp only [List.length_cons] at hc
+          exact ih (by omega) (by omega)
+
+-- Helper lemma for preservation proof
+theorem strengthening {Γ Γ' : Context} {t : Term} {T U : Ty} {c : Nat}
+    (h : HasType Γ' t T) (hΓ : Γ' = insert_At c U Γ)
+    (hc : c ≤ Γ.length) (hnf : NotFree c t) :
+    HasType Γ (shiftDown c t) T := by
+    induction h generalizing Γ c with
+    | @T_Var Γ'' T' k h' =>
+      cases hnf with
+      | var hck =>
+        subst hΓ
+        rw [shiftDown]
+        by_cases hk : k < c
+        · rw [ite_eq_left hk]
+          apply HasType.T_Var
+          rw [← insert_At_lt' hk hc]
+          exact h'
+        · rw [ite_eq_right hk]
+          apply HasType.T_Var
+          have hk' : k = (k - 1) + 1 := by omega
+          have hge : k - 1 ≥ c := by omega
+          rw [hk', insert_At_ge hge] at h'
+          exact h'
+    | @T_Abs Γ'' T1 T2 t2 h' ih =>
+      cases hnf with
+      | abs hnf' =>
+        subst hΓ
+        rw [shiftDown]
+        apply HasType.T_Abs
+        exact ih (Γ := T1 :: Γ) (c := c + 1) insert_At_succ.symm
+          (by simp only [List.length_cons]; omega) hnf'
+    | @T_App Γ'' T11 T12 t1 t2 h1 h2 ih1 ih2 =>
+      cases hnf with
+      | app hn1 hn2 =>
+        rw [shiftDown]
+        exact HasType.T_App (ih1 hΓ hc hn1) (ih2 hΓ hc hn2)
+    | T_True => rw [shiftDown]; exact HasType.T_True
+    | T_False => rw [shiftDown]; exact HasType.T_False
+    | @T_If Γ'' T' t1 t2 t3 h1 h2 h3 ih1 ih2 ih3 =>
+      cases hnf with
+      | if_then_else hn1 hn2 hn3 =>
+        rw [shiftDown]
+        exact HasType.T_If (ih1 hΓ hc hn1) (ih2 hΓ hc hn2) (ih3 hΓ hc hn3)
+
 theorem preservation {Γ : Context} {t t' : Term} {T : Ty}
   (ht : HasType Γ t T) (hs : step t t') : HasType Γ t' T := by
   sorry
